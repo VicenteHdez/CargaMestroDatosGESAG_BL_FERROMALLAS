@@ -18,7 +18,7 @@ namespace ActualizarCatalogosSapToSgppTAKS.Produccion
         public DatProduccion()
         {
             IConfiguration config = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
+                .SetBasePath(AppContext.BaseDirectory)
                 .AddJsonFile("appsettings.json")
                 .Build();
 
@@ -77,7 +77,8 @@ namespace ActualizarCatalogosSapToSgppTAKS.Produccion
                 var dbResult = connection.QueryFirstOrDefault<ResultadoProcesoDb>(
                     storedProcedure,
                     parameters,
-                    commandType: CommandType.StoredProcedure);
+                    commandType: CommandType.StoredProcedure,
+                    commandTimeout: 300);
 
                 if (dbResult == null)
                 {
@@ -116,49 +117,50 @@ namespace ActualizarCatalogosSapToSgppTAKS.Produccion
 
         public ResultadoProceso Actualizar_VW_GPx_CLIENTES()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_CLIENTES,
         "VW_GPx_CLIENTES",
         "sp_GESAG_Actualizar_VW_GPx_CLIENTES",
         "@JsDatosParametro");
 
         public ResultadoProceso Actualizar_VW_GPx_COMERCIALES()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_COMERCIALES,
         "VW_GPx_COMERCIALES",
         "sp_GESAG_Actualizar_VW_GPx_COMERCIALES",
         "@JsDatosParametro");
 
+        // Por el momento NO se ejecuta: no existe la tabla destino ni el SP en GP_FERRO
         public ResultadoProceso Actualizar_VW_GPx_Maquinas()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.VW_GPx_Maquinas,
         "VW_GPx_Maquinas",
         "sp_GESAG_Actualizar_VW_GPx_Maquinas",
         "@JsDatosParametro");
 
         public ResultadoProceso Actualizar_VW_GPx_MATERIALES()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_MATERIALES,
         "VW_GPx_MATERIALES",
-        "sp_GESAG_Actualizar_VW_GPx_MATERIALESS",
+        "sp_GESAG_Actualizar_VW_GPx_MATERIALES",
         "@JsDatosParametro");
 
         public ResultadoProceso Actualizar_VW_GPx_ORDENES()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_ORDENES,
         "VW_GPx_ORDENES",
         "sp_GESAG_Actualizar_VW_GPx_ORDENES",
         "@JsDatosParametro");
 
         public ResultadoProceso Actualizar_VW_GPx_PEDIDOS()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_PEDIDOS,
         "VW_GPx_PEDIDOS",
         "sp_GESAG_Actualizar_VW_GPx_PEDIDOS",
         "@JsDatosParametro");
 
         public ResultadoProceso Actualizar_VW_GPx_STOCK()
              => EjecutarActualizacionCatalogo(
-        datGesag.Consulta_GESAG_CARGAS,
+        datGesag.Consulta_VW_GPx_STOCK,
         "VW_GPx_STOCK",
         "sp_GESAG_Actualizar_VW_GPx_STOCK",
         "@JsDatosParametro");
@@ -196,11 +198,6 @@ namespace ActualizarCatalogosSapToSgppTAKS.Produccion
                 throw new Exception("Error al ejecutar sp_RegistraEjecucionTarea, detalle: \n" + ex.Message, ex);
             }
         }
-
-
-
-
-
 
 
 

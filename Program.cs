@@ -21,7 +21,7 @@ internal class Program
         try
         {
 
-            var exePath = AppContext.BaseDirectory;
+             var exePath = AppContext.BaseDirectory;
 
             var Config = new ConfigurationBuilder()
                 .SetBasePath(exePath)
@@ -144,7 +144,7 @@ internal class Program
                     ("CARGAS", () => datProduccion.Actualizar_VW_GPx_CARGAS()),
                     ("CLIENTES", () => datProduccion.Actualizar_VW_GPx_CLIENTES()),
                     ("COMERCIALES", () => datProduccion.Actualizar_VW_GPx_COMERCIALES()),
-                    ("Maquinas", () => datProduccion.Actualizar_VW_GPx_Maquinas()),
+                   // ("Maquinas", () => datProduccion.Actualizar_VW_GPx_Maquinas()),
                     ("MATERIALES", () => datProduccion.Actualizar_VW_GPx_MATERIALES()),
                     ("ORDENES", () => datProduccion.Actualizar_VW_GPx_ORDENES()),
                     ("PEDIDOS", () => datProduccion.Actualizar_VW_GPx_PEDIDOS()),

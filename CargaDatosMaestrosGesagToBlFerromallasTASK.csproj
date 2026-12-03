@@ -24,8 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="Sap.Data.SQLAnywhere.v4.5">
-      <HintPath>..\..\Program Files\SQL Anywhere 17\Assembly\V4.5\Sap.Data.SQLAnywhere.v4.5.dll</HintPath>
+    <!-- Proveedor SQL Anywhere para .NET Core / .NET 5+.
+         El de V4.5 es de .NET Framework y falla en .NET 10 (System.Security.Permissions). -->
+    <Reference Include="Sap.Data.SQLAnywhere.Core.v2.1">
+      <HintPath>C:\Program Files\SQL Anywhere 17\Assembly\Core2.1\Sap.Data.SQLAnywhere.Core.v2.1.dll</HintPath>
+      <Private>true</Private>
     </Reference>
   </ItemGroup>
 
