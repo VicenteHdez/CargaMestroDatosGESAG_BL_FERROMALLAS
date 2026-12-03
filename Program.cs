@@ -1,4 +1,5 @@
 ﻿using ActualizarCatalogosSapToSgppTAKS.Produccion;
+using CargaDatosMaestrosGesagToBlFerromallasTASK.CRUD;
 using Microsoft.Extensions.Configuration;
 using Serilog;
 using Serilog.Events;
@@ -11,7 +12,9 @@ using System.Data;
 internal class Program
 {
     static ActualizarCatalogosSapToSgppTAKS.Produccion.DatProduccion datProduccion = new ActualizarCatalogosSapToSgppTAKS.Produccion.DatProduccion();
-    static int defaultPeriodo = 5;
+    static CrudRepository crudRepository = new CrudRepository();
+    static int defaultPeriodo = 0;
+    static int parametroConstanteFecha = 0;
     static void Main(string[] args)
     {
         Console.Title = "GESAG - Importacion de Datos GESAG to BL_Ferromallas-";
@@ -31,6 +34,8 @@ internal class Program
             string rutaLog = Config?["Logging:Path"] ?? Path.Combine(AppContext.BaseDirectory, "logs");
             string cnn = Config?["sqlConn:ConnectionString"] ?? "CandeNoValida";
             defaultPeriodo = int.Parse(Config?["Monitor:PeriodoDefault"] ?? "5");
+
+            parametroConstanteFecha = int.Parse(Config?["Monitor:ParametroConstanteFecha"] ?? "3");
 
 
             // Colegas esto Bloque es para congirar Serilog y que los logs se guarden en SQL Server solo hacerlo una vez al inicio de la aplicacion
@@ -138,6 +143,8 @@ internal class Program
             Log.Information("StartAPP");
 
 
+            var constanteSistema= crudRepository.ConsultaCatConstantesSistemaAsync(CONid: parametroConstanteFecha).FirstOrDefault();
+
             var procesos = new (string Nombre, Func<ResultadoProceso> Ejecutar)[]
                 {
                     // BASE (sin dependencias)
@@ -167,6 +174,16 @@ internal class Program
 
             Log.Information("EndAPP");
 
+
+            if (constanteSistema != null)
+            {
+                constanteSistema.CONvalor = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                constanteSistema.CONfechaUltimoCambio = DateTime.Now;
+                constanteSistema.CONusuarioModifico = "Tarea GPX";
+                crudRepository.ActualizarCatConstantesSistema(constanteSistema);
+            }
+
+     
             datProduccion.RegistrarEjecucion(defaultPeriodo);
 
 
