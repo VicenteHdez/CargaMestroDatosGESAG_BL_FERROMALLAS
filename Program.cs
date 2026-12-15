@@ -15,6 +15,7 @@ internal class Program
     static CrudRepository crudRepository = new CrudRepository();
     static int defaultPeriodo = 0;
     static int parametroConstanteFecha = 0;
+    static bool conciliacionSimular = false;
     static void Main(string[] args)
     {
         Console.Title = "GESAG - Importacion de Datos GESAG to BL_Ferromallas-";
@@ -36,6 +37,9 @@ internal class Program
             defaultPeriodo = int.Parse(Config?["Monitor:PeriodoDefault"] ?? "5");
 
             parametroConstanteFecha = int.Parse(Config?["Monitor:ParametroConstanteFecha"] ?? "3");
+
+            // true: la conciliación solo informa en el log, no modifica ControlProduccionPT.
+            conciliacionSimular = bool.Parse(Config?["Conciliacion:Simular"] ?? "false");
 
 
             // Colegas esto Bloque es para congirar Serilog y que los logs se guarden en SQL Server solo hacerlo una vez al inicio de la aplicacion
@@ -160,13 +164,31 @@ internal class Program
 
                 };
 
+            var resultados = new Dictionary<string, ResultadoProceso>();
+
             foreach (var proceso in procesos)
             {
                 var r = proceso.Ejecutar();
+                resultados[proceso.Nombre] = r;
 
                 Log.Information(
                     "{Proceso} => Ok:{Ok} Msg:{Mensaje} GESAG:{RegistrosGESAG} Upd:{Actualizados} Ins:{Insertados} Del:{Eliminados}",
                     proceso.Nombre, r.Ok, r.Mensaje, r.RegistrosGESAG, r.Actualizados, r.Insertados, r.Eliminados);
+            }
+
+            // Conciliación GESAG_ORDENES -> ControlProduccionPT. Va al final porque usa ORDENES,
+            // MATERIALES, PEDIDOS y CLIENTES recién cargados. Si la carga de ORDENES falla no se concilia.
+            if (resultados.TryGetValue("ORDENES", out var resultadoOrdenes) && resultadoOrdenes.Ok)
+            {
+                var rc = datProduccion.ConciliarOrdenesGESAG(conciliacionSimular);
+
+                Log.Information(
+                    "{Proceso} => Ok:{Ok} Msg:{Mensaje} Registros:{Registros} Upd:{Actualizados} Ins:{Insertados}",
+                    "CONCILIACION_ORDENES", rc.Ok, rc.Mensaje, rc.RegistrosGESAG, rc.Actualizados, rc.Insertados);
+            }
+            else
+            {
+                Log.Warning("CONCILIACION_ORDENES => no se ejecuta: la carga de ORDENES no terminó correctamente.");
             }
 
 

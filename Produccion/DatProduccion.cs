@@ -3,6 +3,7 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
+using Serilog;
 using System.Data;
 
 namespace ActualizarCatalogosSapToSgppTAKS.Produccion
@@ -165,6 +166,98 @@ namespace ActualizarCatalogosSapToSgppTAKS.Produccion
         "sp_GESAG_Actualizar_VW_GPx_STOCK",
         "@JsDatosParametro");
 
+
+
+        /// <summary>
+        /// Conciliación GESAG_ORDENES -> ControlProduccionPT (sp_Produccion_ConciliaGESAGOrdenes):
+        /// da de alta las órdenes nuevas y actualiza las cantidades de las existentes.
+        /// Cada registro dado de alta, actualizado, rechazado u omitido se guarda en el log.
+        /// Debe ejecutarse después de cargar ORDENES, MATERIALES, PEDIDOS y CLIENTES.
+        /// </summary>
+        public ResultadoProceso ConciliarOrdenesGESAG(bool simular)
+        {
+            const string nombre = "CONCILIACION_ORDENES";
+
+            var resultado = new ResultadoProceso();
+
+            try
+            {
+                using var connection = new SqlConnection(cnn);
+                connection.Open();
+
+                using var multi = connection.QueryMultiple(
+                    "sp_Produccion_ConciliaGESAGOrdenes",
+                    new { Simular = simular, Usuario = "CONCILIACION_GESAG" },
+                    commandType: CommandType.StoredProcedure,
+                    commandTimeout: 300);
+
+                var altas = multi.Read<ConciliacionAlta>().AsList();
+                var actualizaciones = multi.Read<ConciliacionActualizacion>().AsList();
+
+                if (simular)
+                    Log.Warning("{Proceso}: ejecutado en modo SIMULACIÓN, no se ha modificado ControlProduccionPT.", nombre);
+
+                foreach (var a in altas)
+                {
+                    if (a.Rechazada)
+                    {
+                        Log.Warning(
+                            "{Proceso} {Accion} OF:{OF} Maq:{Maquina} Sit:{SitGesag} Art:{Articulo} {NomArticulo} Estrategia:{Estrategia} Motivo:{Motivo}",
+                            nombre, a.Accion, a.ofbg_key, a.IdMaquina, a.SitGesag, a.ArticuloKey, a.NomArticulo, a.Estrategia, a.Motivo);
+                        continue;
+                    }
+
+                    Log.Information(
+                        "{Proceso} {Accion} OF:{OF} Estatus:{Estatus} Maq:{Maquina} {NombreMaquina} Orden:{OrdenMaquina} " +
+                        "Art:{Articulo} {NomArticulo} Estrategia:{Estrategia} Pedido:{NumPedido}/{LinPedido} Cliente:{IdCliente} {NombreCliente} " +
+                        "Velocidad:{Velocidad} {UnidadVelocidad} ({OrigenVelocidad}) Rend:{Rendimiento} TnXh:{TnXh} " +
+                        "Kg Plan/Fab/Pend:{PlanKg}/{FabKg}/{PendKg} Paq Plan/Fab/Pend:{PlanPaq}/{FabPaq}/{PendPaq} InicioReal:{InicioReal} Avisos:{Avisos}",
+                        nombre, a.Accion, a.ofbg_key, a.Estatus, a.IdMaquina, a.NombreMaquina, a.OrdenMaquina,
+                        a.ArticuloKey, a.NomArticulo, a.Estrategia, a.NumPedido, a.LinPedido, a.IdCliente, a.NombreCliente,
+                        a.VelocidadArticulo, a.UnidadVelocidad, a.OrigenVelocidad, a.Rendimiento, a.TnXh,
+                        a.PlanificadaKg, a.FabricadaKg, a.PendienteKg, a.PlanificadaPaq, a.FabricadaPaq, a.PendientePaq,
+                        a.FechaInicioReal, a.Avisos);
+                }
+
+                foreach (var u in actualizaciones)
+                {
+                    var plantilla = "{Proceso} {Accion} OF:{OF} Estatus:{Estatus} Maq:{Maquina} Art:{Articulo} Sit:{SitGesag} " +
+                                    "Kg Plan:{AntPlanKg}->{PlanKg} Fab:{AntFabKg}->{FabKg} Pend:{AntPendKg}->{PendKg} " +
+                                    "Paq Plan:{AntPlanPaq}->{PlanPaq} Fab:{AntFabPaq}->{FabPaq} Pend:{AntPendPaq}->{PendPaq} Motivo:{Motivo}";
+                    var valores = new object?[]
+                    {
+                        nombre, u.Accion, u.ofbg_key, u.Estatus, u.IdMaquina, u.ArticuloKey, u.SitGesag,
+                        u.AntPlanificadaKg, u.PlanificadaKg, u.AntFabricadaKg, u.FabricadaKg, u.AntPendienteKg, u.PendienteKg,
+                        u.AntPlanificadaPaq, u.PlanificadaPaq, u.AntFabricadaPaq, u.FabricadaPaq, u.AntPendientePaq, u.PendientePaq,
+                        u.Motivo
+                    };
+
+                    if (u.Omitida)
+                        Log.Warning(plantilla, valores);
+                    else
+                        Log.Information(plantilla, valores);
+                }
+
+                var rechazadas = altas.Count(a => a.Rechazada);
+                var omitidas = actualizaciones.Count(u => u.Omitida);
+
+                resultado.Ok = true;
+                resultado.RegistrosGESAG = altas.Count + actualizaciones.Count;
+                resultado.Insertados = simular ? 0 : altas.Count - rechazadas;
+                resultado.Actualizados = simular ? 0 : actualizaciones.Count - omitidas;
+                resultado.Mensaje = $"{nombre}{(simular ? " (simulación)" : string.Empty)}: " +
+                                    $"altas {altas.Count - rechazadas}, rechazadas {rechazadas}, " +
+                                    $"actualizadas {actualizaciones.Count - omitidas}, omitidas {omitidas}.";
+                return resultado;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "{Proceso}: error ejecutando sp_Produccion_ConciliaGESAGOrdenes.", nombre);
+                resultado.Ok = false;
+                resultado.Mensaje = $"{nombre}: {ex.Message}";
+                return resultado;
+            }
+        }
 
 
         public void RegistrarEjecucion(int peridoEjecucion)
