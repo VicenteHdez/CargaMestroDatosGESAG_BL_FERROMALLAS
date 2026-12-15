@@ -143,7 +143,8 @@ internal class Program
 
             Log.Information("Importacion de Datos GESAG to BL_Ferromallas");
             Log.Information("Consulta el contenido de las vistas VW_GPx en la BD ferromallas  para el sistema  BL_Ferromallas");
-            Log.Information("V1.1 by VH"); 
+            Log.Information("Concilia las ornde de fab de PT de GESAC a Control PT  BD ferromallas ");
+            Log.Information("V1.2 by VH"); 
             Log.Information("StartAPP");
 
 
